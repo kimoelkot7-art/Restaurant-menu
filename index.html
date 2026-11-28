@@ -159,6 +159,13 @@ footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--hairline);fon
   h1{font-size:34px}
   .rest-cart-line{grid-template-columns:1fr auto auto;grid-template-areas:"main controls total"}
 }
+
+.rest-item-photo{
+  flex:0 0 88px;width:88px;height:88px;border-radius:14px;display:block;
+  background:#f4efec;object-fit:cover;
+}
+.rest-item-top.has-photo{gap:12px}
+.rest-item-top.has-photo .rest-item-text{gap:3px}
 </style>
 </head>
 <body>
@@ -240,33 +247,22 @@ var RESTAURANT = {
 
 var MENU = [
   { id: 'sandwiches', title: 'ساندوتشات', items: [
-    { id: 'sh-fr', name: 'شاورما فراخ', desc: 'عيش صاج، شاورما فراخ، طحينة ومخلل', price: 75 },
-    { id: 'sh-lh', name: 'شاورما لحم', desc: 'لحم مشوي على السيخ مع طحينة وبقدونس', price: 95 },
-    { id: 'sh-kb', name: 'كبدة إسكندراني', desc: 'كبدة وفلفل أخضر وحار، عيش بلدي', price: 70 },
-    { id: 'sh-sg', name: 'سجق بلدي', desc: 'سجق محمر مع فلفل وطماطم', price: 65 },
-    { id: 'sh-fl', name: 'فلافل (طعمية)', desc: 'طعمية سخنة مع طحينة وسلطة', price: 30 },
-    { id: 'sh-bt', name: 'بطاطس بالجبنة', desc: 'بطاطس محمرة وجبنة سايحة', price: 55 }
+    { id: 'sh-fr', name: 'شاورما فراخ', desc: 'عيش صاج، شاورما فراخ، طحينة ومخلل', price: 75, img: 'img/sh-fr.jpg' },
+    { id: 'sh-lh', name: 'شاورما لحم', desc: 'لحم مشوي على السيخ مع طحينة وبقدونس', price: 95, img: 'img/sh-lh.jpg' }
   ]},
   { id: 'meals', title: 'وجبات وأطباق', items: [
-    { id: 'ml-sh', name: 'وجبة شاورما فراخ', desc: 'ساندوتش + بطاطس + كولا', price: 130 },
-    { id: 'ml-mx', name: 'وجبة مشكل مشويات', desc: 'كبدة وكفتة وفراخ مع رز وسلطة', price: 320 },
-    { id: 'ml-kf', name: 'كفتة مشوية بالطماطم', desc: 'طبق كفتة مع صلصة طماطم ورز', price: 210 },
-    { id: 'ml-fr', name: 'نص فرخة مشوية', desc: 'مع رز وسلطة وطحينة', price: 190 },
-    { id: 'ml-bs', name: 'مكرونة بشاميل', desc: 'طبق مكرونة باللحمة المفرومة', price: 120 },
-    { id: 'ml-rz', name: 'رز معمر', desc: 'رز باللبن والقشطة، طبق صغير', price: 60 }
+    { id: 'ml-mx', name: 'وجبة مشكل مشويات', desc: 'كبدة وكفتة وفراخ مع رز وسلطة', price: 320, img: 'img/ml-mx.jpg' },
+    { id: 'ml-kf', name: 'كفتة مشوية بالطماطم', desc: 'طبق كفتة مع صلصة طماطم ورز', price: 210, img: 'img/ml-kf.jpg' },
+    { id: 'ml-fr', name: 'نص فرخة مشوية', desc: 'مع رز وسلطة وطحينة', price: 190, img: 'img/ml-fr.jpg' }
   ]},
   { id: 'sides', title: 'مقبلات وإضافات', items: [
-    { id: 'sd-bt', name: 'بطاطس محمرة', desc: 'طبق بطاطس مقرمشة', price: 40 },
-    { id: 'sd-th', name: 'طحينة', desc: 'طحينة بالليمون', price: 25 },
-    { id: 'sd-sl', name: 'سلطة خضراء', desc: 'خيار وطماطم وجرجير', price: 30 },
-    { id: 'sd-hm', name: 'حمص بالطحينة', desc: 'حمص مهروس بزيت الزيتون', price: 35 },
-    { id: 'sd-mk', name: 'مخلل', desc: 'مخلل مشكل', price: 15 }
+    { id: 'sd-bt', name: 'بطاطس محمرة', desc: 'طبق بطاطس مقرمشة', price: 40, img: 'img/sd-bt.jpg' },
+    { id: 'sd-sl', name: 'سلطة خضراء', desc: 'خيار وطماطم وجرجير', price: 30, img: 'img/sd-sl.jpg' },
+    { id: 'sd-hm', name: 'حمص بالطحينة', desc: 'حمص مهروس بزيت الزيتون', price: 35, img: 'img/sd-hm.jpg' }
   ]},
   { id: 'drinks', title: 'مشروبات', items: [
-    { id: 'dr-co', name: 'كولا', desc: 'علبة 330 مل', price: 20 },
-    { id: 'dr-mg', name: 'عصير مانجو', desc: 'كوباية عصير طازة', price: 45 },
-    { id: 'dr-wt', name: 'مياه معدنية', desc: 'زجاجة 600 مل', price: 10 },
-    { id: 'dr-te', name: 'شاي', desc: 'كوباية شاي ثقيل', price: 15 }
+    { id: 'dr-co', name: 'كولا', desc: 'علبة 330 مل', price: 20, img: 'img/dr-co.jpg' },
+    { id: 'dr-mg', name: 'عصير مانجو', desc: 'كوباية عصير طازة', price: 45, img: 'img/dr-mg.jpg' }
   ]}
 ];
 
@@ -355,7 +351,8 @@ MENU.forEach(function (section) {
     row.className = 'rest-item';
     row.dataset.id = item.id;
     row.innerHTML =
-      '<div class="rest-item-top">' +
+      '<div class="rest-item-top' + (item.img ? ' has-photo' : '') + '">' +
+        (item.img ? '<img class="rest-item-photo" src="' + esc(item.img) + '" alt="" width="88" height="88" loading="lazy">' : '') +
         '<div class="rest-item-text">' +
           '<span class="rest-item-name">' + esc(item.name) + '</span>' +
           '<span class="rest-item-desc">' + esc(item.desc) + '</span>' +
