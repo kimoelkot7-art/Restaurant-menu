@@ -193,11 +193,15 @@ footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--hairline);fon
 
   <section>
     <h2>العنوان والملاحظات</h2>
-    <div class="callout"><strong>العنوان بيتنقل بخط عريض</strong>اكتب الحي والشارع ورقم العمارة والدور، وأي ملاحظة زي «من غير بصل» أو «اتصل قبل ما تطلع». الكلام ده هو اللي المطعم بيقراه الأول في الرسالة.</div>
+    <div class="callout"><strong>العنوان ورقم الطلب</strong>اكتب الحي والشارع ورقم العمارة والدور، وأي ملاحظة زي «من غير بصل» أو «اتصل قبل ما تطلع». الكلام ده هو اللي المطعم بيقراه الأول في الرسالة.</div>
     <div class="rest-note-block">
       <div class="field">
-        <label for="address">العنوان وملاحظات التوصيل (بيظهر بخط عريض في الرسالة)</label>
+        <label for="address">العنوان وملاحظات التوصيل (بيظهر في الفاتورة)</label>
         <input id="address" type="text" maxlength="220" autocomplete="street-address" placeholder="مثال: 12 شارع عباس العقاد، الدور الثالث، شقة 7، مدينة نصر">
+      </div>
+      <div class="field">
+        <label for="name">الاسم (اختياري)</label>
+        <input id="name" type="text" maxlength="40" autocomplete="name" placeholder="مثال: محمد">
       </div>
     </div>
   </section>
@@ -274,6 +278,9 @@ ALL_ITEMS.forEach(function (i) { BY_ID[i.id] = i; });
 var cart = {};          /* id -> { qty, note } */
 var openNotes = {};     /* id -> true */
 var address = '';
+var customerName = '';
+var orderNo = null;     /* one per order: set when the cart goes from empty to non-empty */
+var orderedAt = null;   /* timestamp the order was started, keeps the receipt stable */
 
 function money(n) { return n.toLocaleString('en-US') + ' ' + RESTAURANT.currency; }
 function esc(s) {
@@ -285,16 +292,51 @@ function orderLines() {
     return { id: i.id, name: i.name, qty: line.qty, lineTotal: line.qty * i.price, note: (line.note || '').trim() };
   });
 }
-function buildMessage(lines, addr, subtotal) {
-  var out = ['*طلب جديد - ' + RESTAURANT.name + '*'];
+var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+function arNum(v) {
+  return String(v).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; });
+}
+var AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function arDateTime(d) {
+  var h = d.getHours(), m = d.getMinutes();
+  var suffix = h >= 12 ? 'م' : 'ص';
+  var h12 = h % 12; if (h12 === 0) h12 = 12;
+  var mm = (m < 10 ? '0' : '') + m;
+  return d.getDate() + ' ' + AR_MONTHS[d.getMonth()] + ' ' + d.getFullYear() + '، ' + h12 + ':' + mm + ' ' + suffix;
+}
+function newOrderNo() {
+  return String(1000 + Math.floor(Math.random() * 9000)) + '-' + Math.floor(Math.random() * 10);
+}
+function syncOrder(lines) {
+  if (!lines.length) { orderNo = null; orderedAt = null; return; }
+  if (!orderNo) { orderNo = newOrderNo(); orderedAt = new Date(); }
+}
+var SEP = '────────────────';
+function buildMessage(lines, addr, subtotal, name, no, when) {
+  var out = [];
+  out.push('*فاتورة طلب*');
+  out.push('*' + RESTAURANT.name + '*');
+  out.push('');
+  out.push('رقم الطلب: ' + no);
+  out.push('التاريخ: ' + when);
+  out.push('');
+  out.push(SEP);
+  out.push('*الأصناف*');
   lines.forEach(function (l) {
-    out.push(l.qty + 'x ' + l.name + ' ' + l.lineTotal);
-    if (l.note) out.push('(' + l.note + ')');
+    out.push(l.qty + ' × ' + l.name + (l.note ? ' (' + l.note + ')' : '') + ' — ' + l.lineTotal + ' ' + RESTAURANT.currency);
   });
-  out.push('المجموع ' + subtotal + ' + توصيل ' + RESTAURANT.deliveryFee + ' = *' + (subtotal + RESTAURANT.deliveryFee) + ' ' + RESTAURANT.currency + '*');
-  out.push('*العنوان:*');
-  out.push('*' + addr + '*');
-  return out.join('\n');
+  out.push(SEP);
+  out.push('المجموع الفرعي: ' + subtotal + ' ' + RESTAURANT.currency);
+  out.push('التوصيل: ' + RESTAURANT.deliveryFee + ' ' + RESTAURANT.currency);
+  out.push('*الإجمالي: ' + (subtotal + RESTAURANT.deliveryFee) + ' ' + RESTAURANT.currency + '*');
+  out.push(SEP);
+  if (name) out.push('*العميل:* ' + name);
+  out.push('*العنوان:* ' + addr);
+  var notes = [];
+  lines.forEach(function (l) { if (l.note && notes.indexOf(l.note) === -1) notes.push(l.note); });
+  if (notes.length) out.push('*ملاحظات:* ' + notes.join('، '));
+  out.push('*الدفع:* كاش عند الاستلام');
+  return arNum(out.join('\n'));
 }
 
 /* ---------- render ---------- */
@@ -399,7 +441,8 @@ function renderCart() {
 function currentState() {
   var lines = orderLines();
   var subtotal = lines.reduce(function (s, l) { return s + l.lineTotal; }, 0);
-  var msg = buildMessage(lines, address.trim() || 'اكتب عنوانك هنا', subtotal);
+  syncOrder(lines);
+  var msg = buildMessage(lines, address.trim() || 'اكتب عنوانك هنا', subtotal, customerName.trim(), orderNo, orderedAt ? arDateTime(orderedAt) : '');
   var url = 'https://wa.me/' + RESTAURANT.whatsapp + '?text=' + encodeURIComponent(msg);
   return { lines: lines, subtotal: subtotal, message: msg, url: url, addressReady: address.trim().length >= 8 };
 }
@@ -416,8 +459,8 @@ function renderSend() {
     : !st.addressReady
       ? 'اكتب العنوان بالتفصيل (8 حروف على الأقل) عشان الزرار يشتغل.'
       : 'الزرار بيفتح واتساب برسالة الطلب كاملة، لسه محتاج تضغط إرسال جوه واتساب.';
-  document.getElementById('warn-area').innerHTML = st.url.length > 1900
-    ? '<div class="warn">الطلب كبير: اللينك بقى طويل (' + st.url.length + ' حرف) وممكن يتقص في بعض الموبايلات. قلّل عدد الأصناف أو اختصر الملاحظات، أو ابعت الطلب على جزئين.</div>'
+  document.getElementById('warn-area').innerHTML = st.message.length > 2000
+    ? '<div class="warn">الطلب كبير: الرسالة بقت طويلة (' + st.message.length + ' حرف، واللينك ' + st.url.length + ' حرف) وممكن تتقص في بعض الموبايلات. قلّل عدد الأصناف أو اختصر الملاحظات، أو ابعت الطلب على جزئين.</div>'
     : '';
   document.getElementById('preview').textContent = st.message;
 }
@@ -454,6 +497,7 @@ document.addEventListener('input', function (e) {
   var id = e.target.getAttribute && e.target.getAttribute('data-note');
   if (id && cart[id]) { cart[id].note = e.target.value.slice(0, 120); renderSend(); return; }
   if (e.target.id === 'address') { address = e.target.value.slice(0, 220); renderSend(); }
+  if (e.target.id === 'name') { customerName = e.target.value.slice(0, 40); renderSend(); }
 });
 
 document.getElementById('jump').addEventListener('click', function () {
