@@ -146,6 +146,13 @@ h2{font-size:20px;margin:28px 0 6px;font-weight:700}
   display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;
   border-radius:6px;background:var(--sand);color:var(--ink-4);font-weight:700;font-size:15px;
 }
+[hidden]{display:none !important}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 0}
+.seg-opt{position:relative;display:block}
+.seg-opt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg-opt span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:56px;padding:6px 8px;border:1px solid var(--hairline);border-radius:6px;font-weight:600;font-size:14px;line-height:1.4;background:#fff}
+.seg-opt input:checked + span{background:var(--ink);border-color:var(--ink);color:#fff}
+.seg-opt input:focus-visible + span{outline:2px solid var(--teal);outline-offset:2px}
 .hint{margin:10px 0 0;font-size:13px;color:var(--ink-2)}
 .rest-preview{
   margin:12px 0;padding:16px;background:var(--sand);border-radius:12px;font-family:inherit;
@@ -188,23 +195,37 @@ footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--hairline);fon
 
   <div id="menu"></div>
 
+  <section id="order-type">
+    <h2>نوع الطلب</h2>
+    <div class="seg" role="radiogroup" aria-label="نوع الطلب">
+      <label class="seg-opt"><input type="radio" name="otype" value="delivery" checked><span>توصيل</span></label>
+      <label class="seg-opt"><input type="radio" name="otype" value="pickup"><span>استلام من المطعم</span></label>
+      <label class="seg-opt"><input type="radio" name="otype" value="dinein"><span>في المطعم</span></label>
+    </div>
+    <p class="hint" id="type-hint"></p>
+  </section>
+
   <section id="rest-cart">
     <h2>طلبك</h2>
     <div id="cart-body"></div>
     <div class="totals" id="totals" hidden>
       <div><span>المجموع</span><span id="t-sub"></span></div>
-      <div><span>التوصيل</span><span id="t-fee"></span></div>
+      <div id="fee-row"><span>التوصيل</span><span id="t-fee"></span></div>
       <div class="grand"><span>الإجمالي</span><span id="t-total"></span></div>
     </div>
   </section>
 
   <section>
-    <h2>العنوان والملاحظات</h2>
-    <div class="callout"><strong>العنوان ورقم الطلب</strong>اكتب الحي والشارع ورقم العمارة والدور، وأي ملاحظة زي «من غير بصل» أو «اتصل قبل ما تطلع». الكلام ده هو اللي المطعم بيقراه الأول في الرسالة.</div>
+    <h2 id="details-title">العنوان والملاحظات</h2>
+    <div class="callout" id="addr-callout"><strong>العنوان ورقم الطلب</strong>اكتب الحي والشارع ورقم العمارة والدور، وأي ملاحظة زي «من غير بصل» أو «اتصل قبل ما تطلع». الكلام ده هو اللي المطعم بيقراه الأول في الرسالة.</div>
     <div class="rest-note-block">
-      <div class="field">
+      <div class="field" id="addr-wrap">
         <label for="address">العنوان وملاحظات التوصيل (بيظهر في الفاتورة)</label>
         <input id="address" type="text" maxlength="220" autocomplete="street-address" placeholder="مثال: 12 شارع عباس العقاد، الدور الثالث، شقة 7، مدينة نصر">
+      </div>
+      <div class="field" id="table-wrap" hidden>
+        <label for="table">رقم الطاولة (اختياري)</label>
+        <input id="table" type="text" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="مثال: 12">
       </div>
       <div class="field">
         <label for="name">الاسم (اختياري)</label>
@@ -275,6 +296,10 @@ var cart = {};          /* id -> { qty, note } */
 var openNotes = {};     /* id -> true */
 var address = '';
 var customerName = '';
+var orderType = 'delivery';   /* delivery | pickup | dinein */
+var tableNo = '';
+var TYPE_LABEL = { delivery: 'توصيل', pickup: 'استلام من المطعم', dinein: 'في المطعم' };
+function feeNow() { return orderType === 'delivery' ? RESTAURANT.deliveryFee : 0; }
 var orderNo = null;     /* one per order: set when the cart goes from empty to non-empty */
 var orderedAt = null;   /* timestamp the order was started, keeps the receipt stable */
 
@@ -308,13 +333,16 @@ function syncOrder(lines) {
   if (!orderNo) { orderNo = newOrderNo(); orderedAt = new Date(); }
 }
 var SEP = '────────────────';
-function buildMessage(lines, addr, subtotal, name, no, when) {
+function buildMessage(lines, addr, subtotal, name, no, when, type, table) {
+  var fee = type === 'delivery' ? RESTAURANT.deliveryFee : 0;
   var out = [];
   out.push('*فاتورة طلب*');
   out.push('*' + RESTAURANT.name + '*');
   out.push('');
   out.push('رقم الطلب: ' + no);
   out.push('التاريخ: ' + when);
+  out.push('*نوع الطلب:* ' + TYPE_LABEL[type]);
+  if (type === 'dinein' && table) out.push('*رقم الطاولة:* ' + table);
   out.push('');
   out.push(SEP);
   out.push('*الأصناف*');
@@ -323,15 +351,15 @@ function buildMessage(lines, addr, subtotal, name, no, when) {
   });
   out.push(SEP);
   out.push('المجموع الفرعي: ' + subtotal + ' ' + RESTAURANT.currency);
-  out.push('التوصيل: ' + RESTAURANT.deliveryFee + ' ' + RESTAURANT.currency);
-  out.push('*الإجمالي: ' + (subtotal + RESTAURANT.deliveryFee) + ' ' + RESTAURANT.currency + '*');
+  if (type === 'delivery') out.push('التوصيل: ' + fee + ' ' + RESTAURANT.currency);
+  out.push('*الإجمالي: ' + (subtotal + fee) + ' ' + RESTAURANT.currency + '*');
   out.push(SEP);
   if (name) out.push('*العميل:* ' + name);
-  out.push('*العنوان:* ' + addr);
+  if (type === 'delivery') out.push('*العنوان:* ' + addr);
   var notes = [];
   lines.forEach(function (l) { if (l.note && notes.indexOf(l.note) === -1) notes.push(l.note); });
   if (notes.length) out.push('*ملاحظات:* ' + notes.join('، '));
-  out.push('*الدفع:* كاش عند الاستلام');
+  out.push('*الدفع:* ' + (type === 'dinein' ? 'كاش في المطعم' : 'كاش عند الاستلام'));
   return arNum(out.join('\n'));
 }
 
@@ -407,7 +435,7 @@ function renderCart() {
   var subtotal = lines.reduce(function (s, l) { return s + l.lineTotal; }, 0);
   document.getElementById('bar-count').textContent = lines.length === 0
     ? 'السلة فاضية'
-    : lines.length + ' أصناف · ' + pieces + ' قطعة — ' + money(subtotal + RESTAURANT.deliveryFee);
+    : lines.length + ' أصناف · ' + pieces + ' قطعة — ' + money(subtotal + feeNow());
 
   if (lines.length === 0) {
     body.innerHTML = '<p class="hint">السلة فاضية. اضغط «أضف للسلة» جنب أي صنف.</p>';
@@ -430,7 +458,8 @@ function renderCart() {
     totals.hidden = false;
     document.getElementById('t-sub').textContent = money(subtotal);
     document.getElementById('t-fee').textContent = money(RESTAURANT.deliveryFee);
-    document.getElementById('t-total').textContent = money(subtotal + RESTAURANT.deliveryFee);
+    document.getElementById('fee-row').hidden = orderType !== 'delivery';
+    document.getElementById('t-total').textContent = money(subtotal + feeNow());
   }
   renderSend();
 }
@@ -439,9 +468,9 @@ function currentState() {
   var lines = orderLines();
   var subtotal = lines.reduce(function (s, l) { return s + l.lineTotal; }, 0);
   syncOrder(lines);
-  var msg = buildMessage(lines, address.trim() || 'اكتب عنوانك هنا', subtotal, customerName.trim(), orderNo, orderedAt ? arDateTime(orderedAt) : '');
+  var msg = buildMessage(lines, address.trim() || 'اكتب عنوانك هنا', subtotal, customerName.trim(), orderNo, orderedAt ? arDateTime(orderedAt) : '', orderType, tableNo.trim());
   var url = 'https://wa.me/' + RESTAURANT.whatsapp + '?text=' + encodeURIComponent(msg);
-  return { lines: lines, subtotal: subtotal, message: msg, url: url, addressReady: address.trim().length >= 8 };
+  return { lines: lines, subtotal: subtotal, message: msg, url: url, addressReady: orderType !== 'delivery' || address.trim().length >= 8 };
 }
 
 function renderSend() {
@@ -494,7 +523,24 @@ document.addEventListener('input', function (e) {
   var id = e.target.getAttribute && e.target.getAttribute('data-note');
   if (id && cart[id]) { cart[id].note = e.target.value.slice(0, 120); renderSend(); return; }
   if (e.target.id === 'address') { address = e.target.value.slice(0, 220); renderSend(); }
+  if (e.target.id === 'table') { tableNo = e.target.value.slice(0, 10); renderSend(); }
   if (e.target.id === 'name') { customerName = e.target.value.slice(0, 40); renderSend(); }
+});
+
+function renderType() {
+  var d = orderType === 'delivery';
+  document.getElementById('addr-wrap').hidden = !d;
+  document.getElementById('addr-callout').hidden = !d;
+  document.getElementById('table-wrap').hidden = orderType !== 'dinein';
+  document.getElementById('details-title').textContent = d ? 'العنوان والملاحظات' : 'بيانات الطلب';
+  document.getElementById('type-hint').textContent = d
+    ? 'التوصيل بيتضاف على الفاتورة (' + money(RESTAURANT.deliveryFee) + ') ولازم تكتب العنوان.'
+    : orderType === 'pickup'
+      ? 'من غير رسوم توصيل ومن غير عنوان. هتستلم طلبك من المطعم.'
+      : 'من غير رسوم توصيل ومن غير عنوان. تقدر تكتب رقم الطاولة لو حابب.';
+}
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.name === 'otype') { orderType = e.target.value; renderType(); renderCart(); }
 });
 
 document.getElementById('jump').addEventListener('click', function () {
@@ -513,6 +559,7 @@ document.getElementById('copy').addEventListener('click', function () {
 
 /* first paint */
 ALL_ITEMS.forEach(function (i) { renderItem(i.id); });
+renderType();
 renderCart();
 </script>
 </body>
